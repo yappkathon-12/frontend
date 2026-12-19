@@ -1,0 +1,9 @@
+.wrap { min-width: 0; overflow-wrap: anywhere; }
+.sample { font-size: 13px; text-align: center; color: #58685e; padding: 12px 0 calc(18px + env(safe-area-inset-bottom)); }
+.friend { display: flex; width: 100%; gap: 10px; min-height: 56px; justify-content: start; border-bottom: 1px solid var(--line); }
+.friend :global(.orn) { width: 34px; flex-shrink: 0; }
+.friend small { margin-left: auto; white-space: nowrap; }
+.friend b { overflow-wrap: anywhere; }
+.note { margin: 16px 0; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.input { display: block; width: 100%; font: inherit; font-size: 16px; padding: 12px; border-radius: 12px; border: 1px solid #87938b; height: clamp(85px, 20svh, 160px); resize: vertical; }
+.cancel { width: 100%; min-height: 44px; color: var(--green); margin-top: 6px; }
