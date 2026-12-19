@@ -4,7 +4,7 @@ import {
 } from "three";
 import { randomSource, type Tip, wind } from "./fir";
 
-export type Clock = { seconds: { value: number }; pixels: { value: number } };
+export type Clock = { seconds: { value: number }; pixels: { value: number }; lamp: { value: Vector3 } };
 
 // Lay the cord over the outer shoots, carrying the bending parameters of
 // each support into the wire and each individual lamp.
@@ -53,6 +53,7 @@ export function garland(tips: Tip[], uniforms: Clock) {
         gl_PointSize = max(17., pixels * (.63 + .22 * brightness));
       }`,
     fragmentShader: `
+      uniform vec3 lamp;
       varying float brightness, warmth;
       void main() {
         float d = length(gl_PointCoord * 2. - 1.);
@@ -61,7 +62,7 @@ export function garland(tips: Tip[], uniforms: Clock) {
         float core = 1. - smoothstep(.047, .138, d);
         float haze = 1.15 * exp(-6.2 * d) + .17 * exp(-3.5 * d);
         vec3 col = amber * haze + vec3(1.,.91,.66) * core;
-        gl_FragColor = vec4(col * brightness, 1. - smoothstep(.56, 1., d));
+        gl_FragColor = vec4(col * brightness * lamp, 1. - smoothstep(.56, 1., d));
       }`,
   }));
   wire.renderOrder = 1;

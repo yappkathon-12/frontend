@@ -4,8 +4,9 @@ import {
 } from "three";
 import { growFir, wind } from "./fir";
 import { garland } from "./lights";
-import { valley } from "./winter";
+import { createSky } from "./sky";
 import { snowfall, snowCaps } from "./snow";
+import { decorations } from "./ornaments";
 
 export function createTree(live: string) {
   let host: HTMLElement | null = null;
@@ -18,23 +19,25 @@ export function createTree(live: string) {
   if (!context) return;
   const renderer = new WebGLRenderer({ canvas, context, antialias: true });
   const scene = new Scene();
-  const background = valley();
-  scene.background = background;
+  const sky = createSky();
+  const charms = decorations(sky.tree);
+  scene.add(sky.mesh, charms.group);
   const camera = new OrthographicCamera(-5.55, 5.55, 10, 0, .1, 50);
   camera.position.z = 16;
   const seconds = { value: 0 };
   const pixels = { value: 40 };
-  const uniforms = { seconds, pixels };
+  const uniforms = { seconds, pixels, lamp: sky.lamp };
   const fir = growFir();
   const branches = new ShaderMaterial({
-    uniforms: { seconds }, side: DoubleSide,
+    uniforms: { seconds, daylight: sky.tree }, side: DoubleSide,
     vertexShader: wind + `
       attribute vec3 color;
+      uniform vec3 daylight;
       varying vec3 tint;
       void main() {
         float edge = smoothstep(.5, 1., abs(position.x) / max(.25, (9.1 - position.y) * .51));
         float moon = clamp(.6 + position.x * .18, 0., 1.);
-        tint = color * (.82 + .35 * moon) + vec3(.06,.11,.15) * edge * moon;
+        tint = (color * (.82 + .35 * moon) + vec3(.06,.11,.15) * edge * moon) * daylight;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(sway(position), 1.);
       }`,
     fragmentShader: `
@@ -46,30 +49,50 @@ export function createTree(live: string) {
   scene.add(trunk, new Mesh(fir.geometry, branches));
   scene.add(...garland(fir.tips, uniforms), snowCaps(fir.tips, uniforms), snowfall(uniforms));
 
-  let frame = 0, previous = 0;
+  let frame = 0, previous = 0, timer = 0;
   let visible = true;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const render = () => renderer.render(scene, camera);
+  const still = () => reduced.matches || query.get("motion") === "reduce";
+  function render() {
+    charms.animate(seconds.value, still());
+    renderer.render(scene, camera);
+  }
   function resize() {
     if (!host || !host.clientWidth || !host.clientHeight) return;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
     renderer.setSize(host.clientWidth, host.clientHeight, false);
     pixels.value = canvas.height / 10;
+    charms.resize(host);
     render();
   }
   function tick(now: number) {
     if (now - previous >= 31) {
-      seconds.value += Math.min(.08, (now - previous) / 1000);
+      const elapsed = (now - previous) / 1000;
+      sky.advance(elapsed);
+      seconds.value += Math.min(.08, elapsed);
       previous = now;
       render();
     }
     frame = requestAnimationFrame(tick);
   }
+  function checkClock() {
+    window.clearTimeout(timer);
+    if (!host || document.hidden) return;
+    const { period, next } = sky.update();
+    canvas.dataset.period = period;
+    host.toggleAttribute("data-still", still());
+    if (still()) {
+      sky.advance(Infinity);
+      render();
+    }
+    timer = window.setTimeout(checkClock, next);
+  }
   function play() {
     cancelAnimationFrame(frame);
+    checkClock();
     if (!host) return;
     previous = performance.now();
-    if (reduced.matches || query.get("motion") === "reduce") {
+    if (still()) {
       seconds.value = 20;
       render();
     } else if (visible && !document.hidden) {
@@ -82,10 +105,13 @@ export function createTree(live: string) {
   });
   function detach() {
     cancelAnimationFrame(frame);
+    window.clearTimeout(timer);
     size.disconnect();
     view.disconnect();
+    charms.clear();
     canvas.remove();
     host?.classList.remove(live);
+    host?.removeAttribute("data-still");
     host = null;
   }
   function dispose() {
@@ -93,6 +119,8 @@ export function createTree(live: string) {
     destroyed = true;
     detach();
     document.removeEventListener("visibilitychange", play);
+    window.removeEventListener("pageshow", play);
+    window.removeEventListener("focus", checkClock);
     reduced.removeEventListener("change", play);
     canvas.removeEventListener("webglcontextlost", dispose);
     scene.traverse((node) => {
@@ -102,13 +130,15 @@ export function createTree(live: string) {
         node.material.dispose();
       }
     });
-    background.dispose();
+    sky.dispose();
+    charms.dispose();
     renderer.dispose();
     if (!context?.isContextLost()) renderer.forceContextLoss();
   }
   function attach(next: HTMLElement) {
     if (destroyed) return;
     host = next;
+    charms.attach(next, seconds.value);
     host.prepend(canvas);
     resize();
     host.classList.add(live);
@@ -117,6 +147,8 @@ export function createTree(live: string) {
     play();
   }
   document.addEventListener("visibilitychange", play);
+  window.addEventListener("pageshow", play);
+  window.addEventListener("focus", checkClock);
   reduced.addEventListener("change", play);
   canvas.addEventListener("webglcontextlost", dispose);
   return { attach, detach, dispose };

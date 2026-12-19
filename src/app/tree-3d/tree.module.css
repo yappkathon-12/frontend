@@ -15,3 +15,47 @@
 .live :global(.night), .live :global(.fairy) {
   visibility: hidden;
 }
+
+/* Keep native hit targets, keyboard focus and record IDs over the canvas. */
+.live [data-charm] :global(.orn) {
+  visibility: hidden;
+  animation: none;
+}
+
+.live [data-charm]:focus-visible {
+  outline: 2px solid white;
+  box-shadow: 0 0 0 4px #163537;
+}
+
+.live :global(.hang.fresh)::before {
+  font-size: 19px;
+  animation-duration: 1.05s;
+}
+
+.live :global(.topstar:not(.lit)) svg {
+  filter: drop-shadow(0 2px 3px #162b45a1) saturate(.58);
+}
+
+.live :global(.topstar.lit) svg {
+  filter: drop-shadow(0 1px 2px #704216) drop-shadow(0 0 13px #ffc23ece);
+}
+
+.live :global(.topstar.lit.ignite) svg {
+  animation: lightStar .94s ease-out .24s both;
+}
+
+@keyframes lightStar {
+  0% { transform: scale(.9); filter: brightness(.82); }
+  48% { transform: scale(1.15); filter: brightness(1.28) drop-shadow(0 0 19px #ffb639); }
+  100% { transform: scale(1); }
+}
+
+.live[data-still] :global(.topstar) svg,
+.live[data-still] :global(.rays) {
+  animation: none !important;
+}
+
+.live[data-still] :global(.hang)::before,
+.live[data-still] :global(.rays) {
+  display: none;
+}
