@@ -4,6 +4,7 @@
 // 백엔드 액션·DTO가 확인되면 각 함수 안을 apiFetch 호출로 바꾼다. 화면 코드는 그대로 둔다.
 
 import { ApiError, sampleDelay } from "@/shared/api";
+import { availableOrnament, toServerOrnament } from "@/features/tree/ornaments";
 import { getSession } from "@/shared/session";
 import { isClosed, newId, newInviteCode, readDb, writeDb, endsAtFor, now } from "@/shared/sampleStore";
 import {
@@ -20,8 +21,6 @@ import {
   type TreeDay,
 } from "@/shared/types";
 
-export const ORNAMENT_COUNT = 8;
-
 function requireSession() {
   const s = getSession();
   if (!s) throw new ApiError("NO_SESSION", "닉네임을 먼저 입력해 주세요.");
@@ -29,8 +28,8 @@ function requireSession() {
 }
 
 function freeOrnament(members: Member[]): OrnamentId {
-  const used = new Set(members.map((m) => m.ornament));
-  for (let i = 0; i < ORNAMENT_COUNT; i++) if (!used.has(i)) return i;
+  const id = availableOrnament(members.map(m => m.ornament));
+  if (id !== null) return id;
   throw new ApiError("FULL", "남은 장식이 없어요.");
 }
 
@@ -155,12 +154,14 @@ export async function changeOrnament(treeId: string, ornament: OrnamentId): Prom
   await sampleDelay();
   const { db, tree, members, me } = requireMember(treeId);
   requireOpen(tree);
-  if (ornament < 0 || ornament >= ORNAMENT_COUNT) throw new ApiError("INVALID", "없는 장식이에요.");
+  if (!toServerOrnament(ornament)) throw new ApiError("INVALID", "없는 장식이에요.");
   if (members.some((m) => m.userId !== me.userId && m.ornament === ornament))
     throw new ApiError("TAKEN", "다른 친구가 먼저 골랐어요. 다른 장식을 골라 주세요.");
   const row = db.members.find((m) => m.treeId === treeId && m.userId === me.userId)!;
   row.ornament = ornament;
   writeDb(db);
+  const saved = readDb().members.find(m => m.treeId === treeId && m.userId === me.userId);
+  if (saved?.ornament !== ornament) throw new ApiError("NETWORK", "장식을 저장하지 못했어요. 다시 시도해 주세요.");
   return row;
 }
 
