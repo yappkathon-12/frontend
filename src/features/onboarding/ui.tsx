@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { USE_SAMPLE } from "@/shared/api";
-import type { OrnamentId, TreeDay } from "@/shared/types";
+import type { TreeDay } from "@/shared/types";
 import styles from "./onboarding.module.css";
 
 const PATHS = {
@@ -147,13 +147,8 @@ export function TreeSub({ day, memberCount }: { day: TreeDay; memberCount: numbe
   );
 }
 
-// TODO(B와 맞추기): 장식 이름·그림 매핑은 B의 src/features/tree/ornaments.ts가 생기면 그걸 읽는다.
-export const ORNAMENT_NAMES = ["빨간 눈꽃 구슬", "금빛 종", "진저브레드 쿠키", "하늘색 장갑", "초록 눈꽃 구슬", "푸른 종", "민트 쿠키", "분홍 장갑"];
-
-export function Orn({ id, className }: { id: OrnamentId; className?: string }) {
-  const style = { "--pos": `${(id % 2) * 100}% ${Math.floor((id % 4) / 2) * 100}%`, "--h": `${id > 3 ? 150 : 0}deg` } as React.CSSProperties;
-  return <span aria-hidden="true" className={`orn ${className ?? ""}`} style={style} />;
-}
+export { ORNAMENT_NAMES } from "@/features/tree/ornaments";
+export { Orn } from "@/features/tree/Orn";
 
 /** 하단 시트 (기준본의 dialog 스타일) */
 export function Sheet({

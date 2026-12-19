@@ -4,21 +4,23 @@ import {
   Vector2, Vector3,
 } from "three";
 import type { Tip } from "./fir";
+import { displayOrnament, PAINT, toServerOrnament } from "@/features/tree/ornaments";
 
 // Display-only IDs. Never write the sample snowflake into a member's assignment.
-type Design = "ruby" | "gold" | "cookie" | "mitten" | "pine" | "blue" | "mint" | "rose" | "snow";
-const designs: Design[] = ["ruby", "gold", "cookie", "mitten", "pine", "blue", "mint", "rose"];
+type Design = number | "snow";
 
-function designFor(button: HTMLElement) {
-  const art = button.querySelector<HTMLElement>(".orn")?.style;
-  if (!art) return;
-  // Read the existing preview's 2 x 2 sprite cell and alternate colour bank.
+function designFor(button: HTMLElement): Design | null {
+  const icon = button.querySelector<HTMLElement>(".orn");
+  if (!icon) return null;
+  if (icon.dataset.ornamentId !== undefined) return displayOrnament(Number(icon.dataset.ornamentId));
+  // Only the old, standalone storyboard uses a 2 x 2 sprite.
+  const art = icon.style;
   const [x, y] = art.getPropertyValue("--pos").trim().split(/\s+/).map(parseFloat);
   const hue = parseFloat(art.getPropertyValue("--h"));
-  if (![0, 100].includes(x) || ![0, 100].includes(y) || ![0, 150].includes(hue)) return;
+  if (![0, 100].includes(x) || ![0, 100].includes(y) || ![0, 150].includes(hue)) return null;
   const id = x / 100 + y / 50 + (hue ? 4 : 0);
   if (id === 3 && button.dataset.act === "detail:a21") return "snow";
-  return designs[id];
+  return id;
 }
 
 const ivory = 0xfff4d3;
@@ -61,33 +63,70 @@ function model(design: Design) {
   }
   add(new CylinderGeometry(.014, .017, .092, 6).translate(0, .315, 0), gold, .7);
   add(new TorusGeometry(.065, .014, 6, 16).translate(0, .403, 0), gold, .8);
-  if (design === "ruby" || design === "pine") {
-    oval(0, -.066, 0, .356, .356, .356, design === "ruby" ? 0xd22a30 : 0x32a271);
+  const dto = design === "snow" ? null : toServerOrnament(design);
+  const body = dto ? parseInt(PAINT[dto.color].hex.slice(1), 16) : 0;
+  const metal = dto?.color === "silver" || dto?.color === "gold" ? .75 : .12;
+  if (dto?.shape === "ball") {
+    oval(0, -.066, 0, .356, .356, .356, body, 0, metal);
     add(new CylinderGeometry(.09, .106, .095, 15).translate(0, .304, 0), gold, 1);
     ring(.268, .106, .015, 0xffdd87);
     ring(.348, .09, .012, 0xf7cf72);
-  } else if (design === "gold" || design === "blue") {
-    const brass = design === "gold" ? 0xe6a035 : 0x599cce;
+  } else if (dto?.shape === "bell") {
     const profile = [[.001,-.21],[.30,-.30],[.393,-.276],[.38,-.237],
       [.32,-.18],[.27,-.04],[.244,.12],[.22,.19],[.148,.265],[.001,.303]];
-    add(new LatheGeometry(profile.map(([x,y]) => new Vector2(x, y)), 40), brass, 1);
+    add(new LatheGeometry(profile.map(([x,y]) => new Vector2(x, y)), 40), body, Math.max(.45, metal));
     ring(-.255, .38, .024, 0xffda76);
     ring(-.19, .334, .012, 0xffe7ab);
     oval(0, -.306, 0, .084, .09, .084, 0xf7b244, 0, .85);
     for (const side of [-1, 1]) oval(.11 * side, .301, .12, .14, .062, .06, 0xab2f2b, .37 * side);
     oval(0, .294, .16, .063, .061, .051, 0xe44b36);
+  } else if (dto?.shape === "heart" || dto?.shape === "star") {
+    // Record charms have a suspension loop and use the member paint even
+    // when the separate room-completion star is unlit.
+    const shape = new Shape();
+    if (dto.shape === "heart") {
+      shape.moveTo(0, -.4);
+      shape.bezierCurveTo(-.124,-.302,-.389,-.095,-.389,.117);
+      shape.bezierCurveTo(-.389,.323,-.129,.389,0,.189);
+      shape.bezierCurveTo(.129,.389,.389,.323,.389,.117);
+      shape.bezierCurveTo(.389,-.095,.124,-.302,0,-.4);
+      add(new CylinderGeometry(.016,.018,.151,8).translate(0,.259,0), gold, .8);
+    } else {
+      for (let i = 0; i < 10; i++) {
+        const angle = i * Math.PI / 5;
+        const radius = i % 2 === 0 ? .406 : .206;
+        const x = Math.sin(angle) * radius;
+        const y = Math.cos(angle) * radius - .06;
+        if (i === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      }
+    }
+    shape.closePath();
+    const gem = new ExtrudeGeometry(shape, { depth: .1, bevelThickness: .055, bevelSize: .026,
+      bevelSegments: 4, curveSegments: 10 }).translate(0, 0, -.05);
+    // Slightly convex front so the key light glides over the lacquer.
+    const p = gem.getAttribute("position"), normal = gem.getAttribute("normal");
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i);
+      const bulge = Math.max(0, .21 - x*x - y*y) * .46;
+      p.setZ(i, p.getZ(i) + bulge);
+      const z = normal.getZ(i);
+      const n = new Vector3(normal.getX(i) + .92*x*z, normal.getY(i) + .92*y*z, z).normalize();
+      normal.setXYZ(i, n.x, n.y, n.z);
+    }
+    add(gem, body, metal);
   } else if (design === "snow") {
     crystal(.95, -.035, 0);
     oval(0, -.035, .026, .12, .12, .046, 0x87c6e0, 0, .34);
     oval(0, -.035, .067, .056, .056, .029, ivory);
-  } else if (design === "mitten" || design === "rose") {
-    const wool = design === "mitten" ? 0x69b8de : 0xe4889e;
+  } else if (design === 3 || design === 7) {
+    const wool = design === 3 ? 0x69b8de : 0xe4889e;
     oval(.022, -.085, 0, .255, .336, .128, wool, .1);
     oval(-.216, -.013, -.008, .112, .18, .092, wool, .57);
     oval(0, .24, .01, .27, .106, .139, ivory);
     crystal(.365, -.108, .134);
   } else {
-    const dough = design === "cookie" ? 0xc47732 : 0x66c4a6;
+    const dough = design === 2 ? 0xc47732 : 0x66c4a6;
     const shape = new Shape();
     shape.moveTo(-.11, .092);
     shape.bezierCurveTo(-.5,.16, -.49,-.12, -.19,-.095);
@@ -215,7 +254,7 @@ export function decorations(daylight: { value: Vector3 }, tips: Tip[]) {
     start = seconds;
     for (const element of host.querySelectorAll<HTMLElement>(".hang")) {
       const design = designFor(element);
-      if (!design) continue;
+      if (design === null) continue;
       if (!cache.has(design)) cache.set(design, model(design));
       const charm = new Mesh(cache.get(design), material);
       const pivot = new Group();
@@ -228,7 +267,7 @@ export function decorations(daylight: { value: Vector3 }, tips: Tip[]) {
       hinge.add(charm, shadow);
       pivot.add(hinge);
       group.add(pivot, thread);
-      element.dataset.charm = design;
+      element.dataset.charm = String(design);
       if (design === "snow") element.setAttribute("aria-description", "아이보리 눈송이 · 시안용 장식");
       const tilt = -parseFloat(element.style.getPropertyValue("--tilt")) * Math.PI / 180;
       charms.push({ element, pivot, hinge, thread, tilt, tip: tips[0], diameter: 0,

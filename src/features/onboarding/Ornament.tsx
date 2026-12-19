@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "@/shared/api";
 import type { Member, OrnamentId, Tree } from "@/shared/types";
-import { ORNAMENT_COUNT, changeOrnament, getMyOrnament } from "./actions";
+import { changeOrnament, getMyOrnament } from "./actions";
+import { ORNAMENTS } from "@/features/tree/ornaments";
 import InviteShare from "./InviteShare";
 import { ErrorBox, Icon, Loading, Nav, ORNAMENT_NAMES, Orn, PageTitle, Screen, Sheet, errorMessage, useToast } from "./ui";
 import { useRequireSession } from "./useRequireSession";
@@ -122,7 +123,7 @@ export default function Ornament({ treeId }: { treeId: string }) {
       <Sheet open={picking} title="장식 고르기" onClose={() => setPicking(false)} className="pick">
         <p className="muted">친구가 먼저 고른 조합은 선택할 수 없어요.</p>
         <div className="choices">
-          {Array.from({ length: ORNAMENT_COUNT }, (_, k) => {
+          {ORNAMENTS.map(({ id: k }) => {
             const used = taken.includes(k);
             const mine = me.ornament === k;
             return (
