@@ -1,12 +1,37 @@
 import {
   CylinderGeometry, DoubleSide, Mesh, MeshBasicMaterial, OrthographicCamera,
   Scene, ShaderMaterial, WebGLRenderer, Points, Line, InstancedMesh,
+  LatheGeometry, Vector2, Float32BufferAttribute, Color,
 } from "three";
 import { growFir, wind } from "./fir";
 import { garland } from "./lights";
 import { createSky } from "./sky";
 import { snowfall, snowCaps } from "./snow";
 import { decorations } from "./ornaments";
+
+// The base fits over the trunk. Its neck comes forward through the last shoots
+// to meet the lower notch of the existing, keyboard-accessible SVG star.
+function starSocket() {
+  const profile = [
+    [.082, 8.3], [.15, 8.405], [.15, 8.45], [.11, 8.47],
+    [.078, 8.57], [.124, 8.59], [.124, 8.635], [.074, 8.65], [.07, 8.84],
+  ];
+  const geometry = new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), 16);
+  const points = geometry.getAttribute("position");
+  const colors = [];
+  for (let i = 0; i < points.count; i++) {
+    const y = points.getY(i);
+    const forward = Math.min(1, Math.max(0, (y - 8.3) / .14));
+    points.setZ(i, points.getZ(i) + forward * .41);
+    const nx = geometry.getAttribute("normal").getX(i);
+    const highlight = Math.exp(-12 * (nx + .32) ** 2);
+    const metal = new Color(y > 8.58 && y < 8.64 ? 0xffdf98 : 0xc39855);
+    metal.multiplyScalar(.42 + .89 * highlight);
+    colors.push(metal.r, metal.g, metal.b);
+  }
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  return new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true }));
+}
 
 export function createTree(live: string) {
   let host: HTMLElement | null = null;
@@ -46,7 +71,7 @@ export function createTree(live: string) {
   });
   const trunk = new Mesh(new CylinderGeometry(.048, .25, 8.2, 14), new MeshBasicMaterial({ color: 0x47342e }));
   trunk.position.y = 4.57;
-  scene.add(trunk, new Mesh(fir.geometry, branches));
+  scene.add(trunk, starSocket(), new Mesh(fir.geometry, branches));
   scene.add(...garland(fir.tips, uniforms), snowCaps(fir.tips, uniforms), snowfall(uniforms));
 
   let frame = 0, previous = 0, timer = 0;
@@ -62,6 +87,11 @@ export function createTree(live: string) {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
     renderer.setSize(host.clientWidth, host.clientHeight, false);
     pixels.value = canvas.height / 10;
+    // Match the orthographic crown at y=8.98 even when .art extends past the
+    // canvas. Leave room for the rays at the peak of the completion animation.
+    const art = host.querySelector<HTMLElement>(".art")!;
+    host.style.setProperty("--crown-center", (host.clientHeight * .102 - art.offsetTop) + "px");
+    host.style.setProperty("--crown-limit", host.clientHeight * .144 + "px");
     charms.resize(host);
     render();
   }
@@ -111,6 +141,8 @@ export function createTree(live: string) {
     charms.clear();
     canvas.remove();
     host?.classList.remove(live);
+    host?.style.removeProperty("--crown-center");
+    host?.style.removeProperty("--crown-limit");
     host?.removeAttribute("data-still");
     host = null;
   }
