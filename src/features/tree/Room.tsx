@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { now } from "@/shared/sampleStore";
 import type { ScheduleStatus } from "@/shared/types";
 import { useRequireSession } from "@/features/onboarding/useRequireSession";
-import { Icon, Nav, Loading, ErrorBox, Orn, Sheet, dayLabel, errorMessage } from "@/features/onboarding/ui";
+import { Icon, Nav, Loading, ErrorBox, Orn, dayLabel, errorMessage } from "@/features/onboarding/ui";
 import InviteShare from "@/features/onboarding/InviteShare";
 import { loadRoom, updateRecord, type RoomData } from "./actions";
 import RoomTree, { type Entry, type Person } from "./RoomTree";
@@ -25,11 +25,33 @@ export default function Room({ treeId }: { treeId: string }) {
   const [table, setTable] = useState(false);
   const [memberId, setMemberId] = useState("");
   const [panel, setPanel] = useState<Panel>(null);
+  const sheet = useRef<HTMLDialogElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const detailOffset = useRef<number | null>(null);
+  const activeSheet = panel === "invite" ? null : panel;
   const [target, setTarget] = useState<{ owner: string; id: string }>();
   const [draft, setDraft] = useState("");
   const [warning, setWarning] = useState("");
   const [fresh, setFresh] = useState<string>();
   const [ignite, setIgnite] = useState(false);
+
+  // Switch the native dialog and its contents before paint. Avoid a queued
+  // close event from a previous sheet dismissing the next one.
+  useLayoutEffect(() => {
+    const dialog = sheet.current;
+    if (!dialog) return;
+    if (!activeSheet) {
+      if (dialog.open) dialog.close();
+      detailOffset.current = null;
+      return;
+    }
+    if (!dialog.open) dialog.showModal();
+    const returning = activeSheet === "detail" && detailOffset.current !== null;
+    dialog.scrollTop = returning ? detailOffset.current! : 0;
+    const focus = returning ? removeButton.current : dialog.querySelector("button");
+    focus?.focus({ preventScroll: true });
+    if (activeSheet !== "remove") detailOffset.current = null;
+  }, [activeSheet]);
   const refresh = useCallback(() => {
     try {
       setData(loadRoom(treeId));
@@ -111,7 +133,7 @@ export default function Room({ treeId }: { treeId: string }) {
   }
 
   return (
-    <main id="app" className={table ? "table" : "home withart"}>
+    <main id="app" className={styles.room + (table ? " table" : " home withart")}>
       <header className="head">
         <Nav backHref="/" backLabel="내 트리" right={!closed &&
           <button className="invite" onClick={() => setPanel("invite")}><Icon name="invite" />친구 초대</button>} />
@@ -178,7 +200,13 @@ export default function Room({ treeId }: { treeId: string }) {
         <p className={styles.sample}>샘플 · 이 브라우저에만 저장돼요.</p>
       </article>
       <InviteShare tree={tree} memberCount={people.length} open={panel === "invite" && !closed} onClose={close} />
-      <Sheet open={!!panel && panel !== "invite"} title={panel && panel !== "invite" ? titles[panel] : ""} onClose={close} className="compose">
+      <dialog ref={sheet} className={"compose " + styles.sheet} aria-labelledby="room-sheet-title"
+        onCancel={e => { e.preventDefault(); close(); }}>
+        {activeSheet && <div className="dialogbody">
+          <div className="dialoghead">
+            <h2 id="room-sheet-title">{titles[activeSheet]}</h2>
+            <button type="button" aria-label="닫기" onClick={close}><Icon name="close" /></button>
+          </div>
         {panel === "people" ? <div className="people">
           {people.map(p => <button className={styles.friend} key={p.userId} onClick={() => showTable(p)}>
             <Orn id={p.ornament} /><b>{p.nickname}{p === me && " (나)"}</b>
@@ -193,7 +221,10 @@ export default function Room({ treeId }: { treeId: string }) {
               <p className={styles.note}>{current.treeNote || "글이 없는 샘플 기록이에요."}</p>
               {editable && <div className="between">
                 <button className="textbtn" onClick={() => setPanel("write")}><Icon name="edit" />기록 수정</button>
-                <button className="textbtn" onClick={() => setPanel("remove")}><Icon name="trash" />기록 삭제</button>
+                <button ref={removeButton} className="textbtn" onClick={() => {
+                  detailOffset.current = sheet.current?.scrollTop ?? 0;
+                  setPanel("remove");
+                }}><Icon name="trash" />기록 삭제</button>
               </div>}
             </> : !editable ? <p>이제 이 기록은 읽기만 가능해요.</p> : panel === "remove" ? <>
               <p>장식이 내려가고 일정은 예정으로 돌아가요.</p>
@@ -211,7 +242,8 @@ export default function Room({ treeId }: { treeId: string }) {
             </>}
             {warning && <ErrorBox message={warning} />}
           </>}
-      </Sheet>
+        </div>}
+      </dialog>
     </main>
   );
 }

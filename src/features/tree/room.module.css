@@ -1,4 +1,18 @@
 .wrap { min-width: 0; overflow-wrap: anywhere; }
+.room :global(.event) time { flex: none; white-space: nowrap; }
+.room :global(.event) .wrap { flex: 1; }
+@media (max-width: 519px) and (max-height: 620px) {
+  .room :global(.next .event) { font-size: 18px; line-height: 1.24; }
+}
+.sheet { scroll-padding-top: 52px; }
+.sheet :global(.dialoghead) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+}
+.sheet :global(.dialoghead) button { width: 44px; height: 44px; }
+.sheet :global(.textbtn) { min-height: 44px; }
 .sample { font-size: 13px; text-align: center; color: #58685e; padding: 12px 0 calc(18px + env(safe-area-inset-bottom)); }
 .friend { display: flex; width: 100%; gap: 10px; min-height: 56px; justify-content: start; border-bottom: 1px solid var(--line); }
 .friend :global(.orn) { width: 34px; flex-shrink: 0; }
