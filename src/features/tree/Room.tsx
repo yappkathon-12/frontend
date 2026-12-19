@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { now } from "@/shared/sampleStore";
+import { apiFetch, USE_SAMPLE } from "@/shared/api";
 import type { ScheduleStatus } from "@/shared/types";
 import { useRequireSession } from "@/features/onboarding/useRequireSession";
 import { Icon, Nav, Loading, ErrorBox, Orn, dayLabel, errorMessage } from "@/features/onboarding/ui";
 import InviteShare from "@/features/onboarding/InviteShare";
 import { loadRoom, updateRecord, type RoomData } from "./actions";
+import { createRoomApi, type RoomApi } from "./roomApi";
+import type { RecordDetail } from "./treeReader";
 import RoomTree, { type Entry, type Person } from "./RoomTree";
 import styles from "./room.module.css";
 
@@ -16,9 +19,20 @@ const finished = (p: Person) => p.confirmed && p.items.length > 0 && p.items.eve
 const titles = { people: "함께 꾸미는 친구들", star: "완주의 별", detail: "기록 보기", write: "오늘의 기록", remove: "기록을 삭제할까요?" };
 type Panel = keyof typeof titles | "invite" | null;
 
+// Shared apiFetch owns token acquisition, refresh, JSON and empty 204 responses.
+const live = createRoomApi(apiFetch);
+
 export default function Room({ treeId }: { treeId: string }) {
   const session = useRequireSession();
-  const userId = session?.userId;
+  if (!USE_SAMPLE && session && !("auth" in session && session.auth)) {
+    return <main id="app"><header className="head"><Nav backHref="/" backLabel="내 트리" /></header>
+      <article className="inside"><ErrorBox message="닉네임을 다시 입력해 주세요." /></article></main>;
+  }
+  return <RoomView key={treeId + ":" + session?.userId} treeId={treeId} userId={session?.userId}
+    api={USE_SAMPLE ? undefined : live} />;
+}
+
+export function RoomView({ treeId, userId, api }: { treeId: string; userId?: string; api?: RoomApi }) {
   const router = useRouter();
   const [data, setData] = useState<RoomData>();
   const [error, setError] = useState("");
@@ -35,6 +49,11 @@ export default function Room({ treeId }: { treeId: string }) {
   const [warning, setWarning] = useState("");
   const [fresh, setFresh] = useState<string>();
   const [ignite, setIgnite] = useState(false);
+  const [detail, setDetail] = useState<RecordDetail>();
+  const [saving, setSaving] = useState(false);
+  const writing = useRef(false);
+  const reading = useRef<AbortController | null>(null);
+  const details = useRef<AbortController | null>(null);
 
   // Switch the native dialog and its contents before paint. Avoid a queued
   // close event from a previous sheet dismissing the next one.
@@ -66,38 +85,49 @@ export default function Room({ treeId }: { treeId: string }) {
     focus?.focus({ preventScroll: true });
     if (activeSheet !== "remove") detailOffset.current = null;
   }, [activeSheet]);
-  const refresh = useCallback(() => {
+  const refresh = useCallback(async () => {
+    if (!userId || writing.current) return;
+    reading.current?.abort();
+    const controller = new AbortController();
+    reading.current = controller;
     try {
-      setData(loadRoom(treeId));
+      const updated = api ? await api.load(treeId, userId, controller.signal) : loadRoom(treeId);
+      if (controller.signal.aborted) return;
+      setData(updated);
       setError("");
     } catch (e) {
+      if (controller.signal.aborted) return;
       setError(errorMessage(e));
       setData(undefined);
+      setPanel(null);
     }
-  }, [treeId]);
+  }, [treeId, userId, api]);
   useEffect(() => {
     setPanel(null);
     setDraft("");
     if (!userId) return;
     refresh();
-    window.addEventListener("storage", refresh);
-    window.addEventListener("pageshow", refresh);
-    window.addEventListener("focus", refresh);
+    if (!api) window.addEventListener("storage", refresh);
+    const onReturn = () => { if (!api || !sheet.current?.open) void refresh(); };
+    window.addEventListener("pageshow", onReturn);
+    window.addEventListener("focus", onReturn);
     return () => {
+      reading.current?.abort();
+      details.current?.abort();
       window.removeEventListener("storage", refresh);
-      window.removeEventListener("pageshow", refresh);
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", onReturn);
+      window.removeEventListener("focus", onReturn);
     };
-  }, [refresh, userId]);
+  }, [refresh, userId, api]);
 
   const endsAt = data?.tree.endsAt;
   useEffect(() => {
     if (!endsAt || data?.closed) return;
-    const remaining = Date.parse(endsAt) - now();
+    const remaining = Date.parse(endsAt) - (api ? Date.now() : now());
     if (remaining > 2147483647) return;
     const timer = window.setTimeout(refresh, Math.max(0, remaining) + 50);
     return () => window.clearTimeout(timer);
-  }, [endsAt, data?.closed, refresh]);
+  }, [endsAt, data?.closed, refresh, api]);
 
   if (!userId || !data || data.people[0].userId !== userId) {
     return <main id="app"><header className="head"><Nav backHref="/" backLabel="내 트리" /></header>
@@ -110,13 +140,17 @@ export default function Room({ treeId }: { treeId: string }) {
   const selected = people.find(p => p.userId === memberId) ?? me;
   const records = people.flatMap(person => person.confirmed
     ? person.items.filter(i => i.status === "done").map(item => ({ person, item })) : []);
-  const lit = people.every(finished);
+  const lit = data.starOn ?? people.every(finished);
   const next = me.items.find(i => i.status === "planned");
   const owner = people.find(p => p.userId === target?.owner);
   const current = owner?.items.find(item => item.id === target?.id);
   const editable = !closed && owner === me && me.confirmed;
   const editPlan = () => router.push("/trees/" + encodeURIComponent(treeId) + "/plan");
-  const close = () => dismiss();
+  const close = () => {
+    if (writing.current) return;
+    details.current?.abort();
+    dismiss();
+  };
   function dismiss(afterExit?: () => void) {
     const dialog = sheet.current;
     const finish = () => { setPanel(null); setWarning(""); afterExit?.(); };
@@ -140,20 +174,48 @@ export default function Room({ treeId }: { treeId: string }) {
     setFresh(undefined);
     setIgnite(false);
   }
-  function open({ person, item }: Entry) {
+  async function open({ person, item }: Entry) {
+    details.current?.abort();
+    setDetail(undefined);
     setTarget({ owner: person.userId, id: item.id });
     setDraft(item.treeNote ?? "");
     setWarning("");
     setPanel(item.status === "done" ? "detail" : "write");
+    if (api && item.status === "done" && item.recordId) {
+      const controller = new AbortController();
+      details.current = controller;
+      try {
+        const record = await api.detail({ id: item.recordId, itemId: item.id, userId: person.userId }, controller.signal);
+        if (controller.signal.aborted) return;
+        setDetail(record);
+        setDraft(record.body ?? "");
+      } catch (e) {
+        if (!controller.signal.aborted) setWarning(errorMessage(e));
+      }
+    }
   }
-  function save(status: ScheduleStatus) {
-    if (!editable || !current || sheet.current?.dataset.closing) return;
+  async function save(status: ScheduleStatus) {
+    if (!data || !editable || !current || writing.current || sheet.current?.dataset.closing) return;
+    writing.current = true;
+    setSaving(true);
+    setWarning("");
+    reading.current?.abort();
+    const release = () => { writing.current = false; setSaving(false); };
+    let committed = false;
     try {
-      const updated = updateRecord(treeId, me.userId, current.id, status, draft);
+      let updated: RoomData;
+      if (api) {
+        await api.save(data, me.userId, current, status, draft, detail?.photoPath ?? undefined);
+        committed = true;
+        updated = await api.load(treeId, me.userId);
+      } else {
+        updated = updateRecord(treeId, me.userId, current.id, status, draft);
+      }
       const added = status === "done" && current.status !== "done";
-      const won = !lit && updated.people.every(finished);
+      const won = !lit && (updated.starOn ?? updated.people.every(finished));
       // A successful save should not turn the exiting compose form into an edit form.
       dismiss(() => {
+        release();
         focusAfterSave.current = won ? "star" : added ? "record" : status === "done" ? null : "schedule";
         setData(updated);
         setFresh(added ? current.id : undefined);
@@ -161,7 +223,12 @@ export default function Room({ treeId }: { treeId: string }) {
         if (added || won) setTable(false);
       });
     } catch (e) {
-      setWarning(errorMessage(e));
+      release();
+      if (committed) {
+        setPanel(null);
+        setData(undefined);
+        setError("변경사항은 저장됐어요. 트리를 다시 불러와 주세요.");
+      } else setWarning(errorMessage(e));
     }
   }
 
@@ -232,7 +299,7 @@ export default function Room({ treeId }: { treeId: string }) {
             <button className="btn secondary gap" onClick={() => showTable(me)}>내 타임테이블 보기</button>
           </>}
         </div>}
-        <p className={styles.sample}>샘플 · 이 브라우저에만 저장돼요.</p>
+        {!api && <p className={styles.sample}>샘플 · 이 브라우저에만 저장돼요.</p>}
       </article>
       <InviteShare tree={tree} memberCount={people.length} open={panel === "invite" && !closed} onClose={close} />
       <dialog ref={sheet} className={"compose " + styles.sheet} aria-labelledby="room-sheet-title"
@@ -240,7 +307,7 @@ export default function Room({ treeId }: { treeId: string }) {
         {activeSheet && <div className="dialogbody">
           <div className="dialoghead">
             <h2 id="room-sheet-title">{titles[activeSheet]}</h2>
-            <button type="button" aria-label="닫기" onClick={close}><Icon name="close" /></button>
+            <button type="button" aria-label="닫기" disabled={saving} onClick={close}><Icon name="close" /></button>
           </div>
         {panel === "people" ? <div className="people">
           {people.map(p => <button className={styles.friend} key={p.userId} onClick={() => showTable(p)}>
@@ -251,9 +318,12 @@ export default function Room({ treeId }: { treeId: string }) {
           <p>{lit ? "모두의 일정이 끝나 별이 켜졌어요!" : "모두 시간표를 확정하고 남은 일정이 없으면 별이 켜져요."}</p>
           : !current || !owner ? <p>이 일정을 찾지 못했어요.</p> : <>
             <div className="event"><time>{current.time}</time><span className={styles.wrap}>{current.title}</span></div>
-            {panel === "detail" ? <>
+            {api && current.status === "done" && detail?.id !== current.recordId ? (
+              warning ? <ErrorBox message={warning} onRetry={() => open({ person: owner, item: current })} /> : <Loading />
+            ) : panel === "detail" ? <>
               <div className="byline row"><Orn id={owner.ornament} /><b>{owner.nickname}</b></div>
-              <p className={styles.note}>{current.treeNote || "글이 없는 샘플 기록이에요."}</p>
+              {detail?.photoUrl && <img src={detail.photoUrl} alt="기록 사진" className={styles.photo} />}
+              {(!api || detail?.body) && <p className={styles.note}>{api ? detail?.body : current.treeNote || "글이 없는 샘플 기록이에요."}</p>}
               {editable && <div className="between">
                 <button className="textbtn" onClick={() => setPanel("write")}><Icon name="edit" />기록 수정</button>
                 <button ref={removeButton} className="textbtn" onClick={() => {
@@ -263,19 +333,19 @@ export default function Room({ treeId }: { treeId: string }) {
               </div>}
             </> : !editable ? <p>이제 이 기록은 읽기만 가능해요.</p> : panel === "remove" ? <>
               <p>장식이 내려가고 일정은 예정으로 돌아가요.</p>
-              <button className="btn gap" onClick={() => save("planned")}>삭제하기</button>
-              <button className={styles.cancel} onClick={() => setPanel("detail")}>취소</button>
+              <button className="btn gap" disabled={saving} onClick={() => save("planned")}>삭제하기</button>
+              <button className={styles.cancel} disabled={saving} onClick={() => { setWarning(""); setPanel("detail"); }}>취소</button>
             </> : <>
               <textarea className={styles.input} aria-label="오늘의 기록" placeholder="오늘은 어떻게 보냈나요?" maxLength={300}
-                value={draft} onChange={e => setDraft(e.target.value)} />
-              <button className="btn gap" disabled={!draft.trim()} onClick={() => save("done")}>
-                {current.status === "done" ? "수정 저장" : "트리에 걸기"}
+                value={draft} disabled={saving} onChange={e => setDraft(e.target.value)} />
+              <button className="btn gap" disabled={saving || (!draft.trim() && !detail?.photoPath)} onClick={() => save("done")}>
+                {saving ? "저장 중…" : current.status === "done" ? "수정 저장" : "트리에 걸기"}
               </button>
-              {current.status !== "done" && <button className={styles.cancel} onClick={() => save(current.status === "planned" ? "skipped" : "planned")}>
+              {current.status !== "done" && <button className={styles.cancel} disabled={saving} onClick={() => save(current.status === "planned" ? "skipped" : "planned")}>
                 {current.status === "planned" ? "이 일정 건너뛰기" : "예정으로 되돌리기"}
               </button>}
             </>}
-            {warning && <ErrorBox message={warning} />}
+            {warning && panel !== "detail" && <ErrorBox message={warning} />}
           </>}
         </div>}
       </dialog>

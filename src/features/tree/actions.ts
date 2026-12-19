@@ -4,7 +4,11 @@ import { isClosed, readDb, writeDb } from "@/shared/sampleStore";
 import type { ScheduleItem, ScheduleStatus } from "@/shared/types";
 
 // The note belongs to the local sample item. Removing that item also removes its note.
-export type RoomItem = ScheduleItem & { treeNote?: string };
+export type RoomItem = ScheduleItem & {
+  treeNote?: string;
+  recordId?: string | null;
+  ornamentSlot?: number;
+};
 
 function context(treeId: string) {
   if (!USE_SAMPLE) throw new Error("트리 홈의 서버 연결을 준비하고 있어요.");
@@ -31,7 +35,7 @@ export function loadRoom(treeId: string) {
   return { tree, people, closed };
 }
 
-export type RoomData = ReturnType<typeof loadRoom>;
+export type RoomData = ReturnType<typeof loadRoom> & { starOn?: boolean };
 
 export function updateRecord(treeId: string, userId: string, itemId: string, status: ScheduleStatus, text: string) {
   const { db, me, plans, closed } = context(treeId);

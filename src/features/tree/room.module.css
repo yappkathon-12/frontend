@@ -38,5 +38,6 @@
 .friend small { margin-left: auto; white-space: nowrap; }
 .friend b { overflow-wrap: anywhere; }
 .note { margin: 16px 0; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.photo { width: 100%; max-height: 40svh; object-fit: contain; border-radius: 12px; margin-top: 12px; }
 .input { display: block; width: 100%; font: inherit; font-size: 16px; padding: 12px; border-radius: 12px; border: 1px solid #87938b; height: clamp(85px, 20svh, 160px); resize: vertical; }
 .cancel { width: 100%; min-height: 44px; color: var(--green); margin-top: 6px; }
