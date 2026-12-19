@@ -15,8 +15,10 @@ type TreeResponse = Omit<Tree, "day"> & {
 
 export function createRoomApi(request: Request) {
   const reader = createTreeReader(request);
-  const write = <T>(path: string, method: "POST" | "PATCH" | "DELETE", body?: object) =>
-    request<T>(path, { method, body: body ? JSON.stringify(body) : undefined });
+  const write = <T>(path: string, method: "POST" | "PATCH" | "DELETE", json?: object) => {
+    const init = { method, json };
+    return request<T>(path, init);
+  };
 
   return {
     async load(treeId: string, viewerId: string, signal?: AbortSignal): Promise<RoomData> {

@@ -32,7 +32,7 @@ function fixture() {
   const api = createRoomApi(async (path, init) => {
     assert.equal(init.headers, undefined);
     if (init.method === "GET") return routes[path];
-    calls.push([path, init.method, init.body && JSON.parse(init.body)]);
+    calls.push([path, init.method, init.json && JSON.parse(JSON.stringify(init.json))]);
     return init.method === "DELETE" ? undefined : record;
   });
   return { api, calls, routes };

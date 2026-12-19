@@ -4,7 +4,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useRouter } from "next/navigation";
 import { now } from "@/shared/sampleStore";
 import { apiFetch, USE_SAMPLE } from "@/shared/api";
-import { getSession } from "@/shared/session";
 import type { ScheduleStatus } from "@/shared/types";
 import { useRequireSession } from "@/features/onboarding/useRequireSession";
 import { Icon, Nav, Loading, ErrorBox, Orn, dayLabel, errorMessage } from "@/features/onboarding/ui";
@@ -20,20 +19,15 @@ const finished = (p: Person) => p.confirmed && p.items.length > 0 && p.items.eve
 const titles = { people: "함께 꾸미는 친구들", star: "완주의 별", detail: "기록 보기", write: "오늘의 기록", remove: "기록을 삭제할까요?" };
 type Panel = keyof typeof titles | "invite" | null;
 
-// Temporary boundary for the legacy client, which otherwise puts userId in
-// Authorization. Remove the wrapper once shared/api owns JWT injection.
-const live = createRoomApi(async (path, init) => {
-  const session = getSession();
-  const token = session && "accessToken" in session && session.accessToken;
-  if (USE_SAMPLE || typeof token !== "string" || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) {
-    throw new Error("로그인 세션이 필요해요. 내 트리에서 다시 시작해 주세요.");
-  }
-  if (!process.env.NEXT_PUBLIC_API_URL) throw new Error("서버 주소가 설정되지 않았어요.");
-  return apiFetch(path, { ...init, headers: { ...init?.headers, Authorization: "Bearer " + token } });
-});
+// Shared apiFetch owns token acquisition, refresh, JSON and empty 204 responses.
+const live = createRoomApi(apiFetch);
 
 export default function Room({ treeId }: { treeId: string }) {
   const session = useRequireSession();
+  if (!USE_SAMPLE && session && !("auth" in session && session.auth)) {
+    return <main id="app"><header className="head"><Nav backHref="/" backLabel="내 트리" /></header>
+      <article className="inside"><ErrorBox message="닉네임을 다시 입력해 주세요." /></article></main>;
+  }
   return <RoomView key={treeId + ":" + session?.userId} treeId={treeId} userId={session?.userId}
     api={USE_SAMPLE ? undefined : live} />;
 }
@@ -130,7 +124,7 @@ export function RoomView({ treeId, userId, api }: { treeId: string; userId?: str
   useEffect(() => {
     if (!endsAt || data?.closed) return;
     const remaining = Date.parse(endsAt) - (api ? Date.now() : now());
-    if (remaining > 2147483647 || (api && remaining < -60000)) return;
+    if (remaining > 2147483647) return;
     const timer = window.setTimeout(refresh, Math.max(0, remaining) + 50);
     return () => window.clearTimeout(timer);
   }, [endsAt, data?.closed, refresh, api]);
