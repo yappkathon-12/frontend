@@ -4,6 +4,7 @@
 
 import { getAccessToken } from "./auth";
 import { API_URL } from "./config";
+import { clearSession } from "./session";
 
 export { USE_SAMPLE } from "./config";
 
@@ -86,6 +87,8 @@ export async function apiFetch<T>(
   }
 
   if (res.status === 204) return undefined as T;
+  // 서버가 토큰을 거절하면(만료·다른 프로젝트 토큰) 세션을 지워 닉네임 화면으로 보낸다
+  if (res.status === 401 && token) clearSession();
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { code?: string; message?: string | string[] } | null;
     const serverCode = body?.code;
