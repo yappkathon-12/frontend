@@ -99,3 +99,43 @@ dialog #comment input{min-width:0;font-size:16px}
  .home .room-title{margin-top:4px}
  .home .next .btn{min-height:48px}
 }
+
+/* Shared by the interactive preview and real room timetable. */
+.table .events .entry {
+  display: grid;
+  grid-template-columns: 5ch minmax(0, 1fr) auto;
+  column-gap: clamp(8px, 2vw, 14px);
+  align-items: start;
+}
+.table .entry > time { white-space: nowrap; }
+.table .entry > .fill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.table .entry > .fill > strong,
+.table .entry > .fill > p {
+  max-width: 100%;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.table .entry > .fill > p { order: 1; margin: 0; }
+.table .entry > .fill > .status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  margin: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 18px;
+  white-space: nowrap;
+  color: #565b5a;
+  background: #edefec;
+}
+.table .entry .status.planned { color: #824426; background: #f8ebdd; }
+.table .entry .status.done { color: #275846; background: #e4eee6; }
+.table .entry > button { justify-self: end; align-self: center; white-space: nowrap; }
