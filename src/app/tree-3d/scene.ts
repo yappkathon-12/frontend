@@ -13,8 +13,8 @@ import { decorations } from "./ornaments";
 // to meet the lower notch of the existing, keyboard-accessible SVG star.
 function starSocket() {
   const profile = [
-    [.082, 8.3], [.15, 8.405], [.15, 8.45], [.11, 8.47],
-    [.078, 8.57], [.124, 8.59], [.124, 8.635], [.074, 8.65], [.07, 8.84],
+    [.064, 8.3], [.082, 8.45], [.048, 8.57],
+    [.07, 8.59], [.07, 8.635], [.046, 8.65], [.046, 8.84],
   ];
   const geometry = new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), 16);
   const points = geometry.getAttribute("position");
@@ -25,7 +25,7 @@ function starSocket() {
     points.setZ(i, points.getZ(i) + forward * .41);
     const nx = geometry.getAttribute("normal").getX(i);
     const highlight = Math.exp(-12 * (nx + .32) ** 2);
-    const metal = new Color(y > 8.58 && y < 8.64 ? 0xffdf98 : 0xc39855);
+    const metal = new Color(y > 8.58 && y < 8.64 ? 0xc6ad82 : 0x907554);
     metal.multiplyScalar(.42 + .89 * highlight);
     colors.push(metal.r, metal.g, metal.b);
   }
@@ -87,10 +87,10 @@ export function createTree(live: string) {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
     renderer.setSize(host.clientWidth, host.clientHeight, false);
     pixels.value = canvas.height / 10;
-    // Match the orthographic crown at y=8.98 even when .art extends past the
+    // Match the orthographic crown at y=8.88 even when .art extends past the
     // canvas. Leave room for the rays at the peak of the completion animation.
     const art = host.querySelector<HTMLElement>(".art")!;
-    host.style.setProperty("--crown-center", (host.clientHeight * .102 - art.offsetTop) + "px");
+    host.style.setProperty("--crown-center", (host.clientHeight * .112 - art.offsetTop) + "px");
     host.style.setProperty("--crown-limit", host.clientHeight * .144 + "px");
     charms.resize(host);
     render();

@@ -37,12 +37,22 @@
   max-width: var(--crown-limit);
 }
 
+/* Both room and preview keep their native button, label and completion rays.
+   Shrink only the artwork, leaving the original hit area intact. */
+.live :global(.topstar) svg {
+  background: url("./topper.svg") center / 69% 69% no-repeat;
+}
+
+.live :global(.topstar svg path:not(.rays)) {
+  display: none;
+}
+
 .live :global(.topstar:not(.lit)) svg {
-  filter: drop-shadow(0 2px 3px #162b45a1) saturate(.58);
+  filter: saturate(.46) brightness(1.04) drop-shadow(0 1px 1.5px #37231680);
 }
 
 .live :global(.topstar.lit) svg {
-  filter: drop-shadow(0 1px 2px #704216) drop-shadow(0 0 13px #ffc23ece);
+  filter: saturate(1.5) brightness(1.13) drop-shadow(0 0 4px #ffde79) drop-shadow(0 0 10px #ffb52dad);
 }
 
 .live :global(.topstar.lit.ignite) svg {
@@ -57,7 +67,7 @@
 
 @keyframes crownRays {
   0%, 100% { scale: .1; opacity: 0; }
-  38%, 74% { scale: .92; opacity: 1; }
+  38%, 74% { scale: .85; opacity: 1; }
 }
 
 @keyframes lightStar {
