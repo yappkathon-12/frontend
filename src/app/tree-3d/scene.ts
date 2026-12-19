@@ -20,14 +20,14 @@ export function createTree(live: string) {
   const renderer = new WebGLRenderer({ canvas, context, antialias: true });
   const scene = new Scene();
   const sky = createSky();
-  const charms = decorations(sky.tree);
+  const fir = growFir();
+  const charms = decorations(sky.tree, fir.tips);
   scene.add(sky.mesh, charms.group);
   const camera = new OrthographicCamera(-5.55, 5.55, 10, 0, .1, 50);
   camera.position.z = 16;
   const seconds = { value: 0 };
   const pixels = { value: 40 };
   const uniforms = { seconds, pixels, lamp: sky.lamp };
-  const fir = growFir();
   const branches = new ShaderMaterial({
     uniforms: { seconds, daylight: sky.tree }, side: DoubleSide,
     vertexShader: wind + `

@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect } from "react";
-import Home from "../page";
+import { useEffect, useState } from "react";
+import Script from "next/script";
 import styles from "./tree.module.css";
 
 // The preview rewrites #app when a scene changes. Keep its accessible buttons
 // and history intact, replacing just the background while the room is visible.
 export default function TreeStudy() {
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     const app = document.getElementById("app")!;
     let host: HTMLElement | null = null;
@@ -43,5 +44,13 @@ export default function TreeStudy() {
     };
   }, []);
 
-  return <Home />;
+  return (
+    <>
+      <main id="app" />
+      <dialog id="sheet" aria-labelledby="sheetTitle" />
+      <div id="toast" role="status" aria-live="polite" />
+      <Script src="/preview/story.js" onReady={() => setReady(true)} />
+      {ready && <Script src="/preview/steps.js" />}
+    </>
+  );
 }

@@ -1,8 +1,9 @@
 import {
   BufferGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute,
-  Group, LatheGeometry, Mesh, PlaneGeometry, ShaderMaterial, Shape, SphereGeometry, TorusGeometry,
+  Group, LatheGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Shape, SphereGeometry, TorusGeometry,
   Vector2, Vector3,
 } from "three";
+import type { Tip } from "./fir";
 
 // Display-only IDs. Never write the sample snowflake into a member's assignment.
 type Design = "ruby" | "gold" | "cookie" | "mitten" | "pine" | "blue" | "mint" | "rose" | "snow";
@@ -58,7 +59,7 @@ function model(design: Design) {
         .04 * scale, .04 * scale, .04 * scale, ivory);
     }
   }
-  add(new CylinderGeometry(.008, .011, .122, 5).translate(0, .515, 0), 0x9f7b39);
+  add(new CylinderGeometry(.014, .017, .092, 6).translate(0, .315, 0), gold, .7);
   add(new TorusGeometry(.065, .014, 6, 16).translate(0, .403, 0), gold, .8);
   if (design === "ruby" || design === "pine") {
     oval(0, -.066, 0, .356, .356, .356, design === "ruby" ? 0xd22a30 : 0x32a271);
@@ -147,7 +148,28 @@ function finish(daylight: { value: Vector3 }) {
   });
 }
 
-export function decorations(daylight: { value: Vector3 }) {
+// The old illustration's outer slots are outside the projection of the 3D fir.
+// Choose a real shoot at the front, then clear the needles below the hook.
+function findSupport(tips: Tip[], x: number, y: number, size: number) {
+  const limit = Math.max(.28, (8.84 - y) * .425);
+  const target = Math.max(-limit, Math.min(limit, x * .82));
+  let best = tips[0], score = Infinity;
+  for (const tip of tips) {
+    const p = tip.point;
+    if (p.z < .04) continue;
+    const d = (p.x - target) ** 2 + (p.y - y) ** 2 - .081 * p.z;
+    if (d < score) { best = tip; score = d; }
+  }
+  let depth = best.point.z;
+  for (const { point: p } of tips) {
+    if (Math.abs(p.x - best.point.x) > .35 * size ||
+        p.y > best.point.y || p.y < best.point.y - size) continue;
+    depth = Math.max(depth, p.z);
+  }
+  return { tip: best, depth: depth + .12 };
+}
+
+export function decorations(daylight: { value: Vector3 }, tips: Tip[]) {
   const group = new Group();
   const material = finish(daylight);
   const shadowPlane = new PlaneGeometry(1.1, 1.08);
@@ -166,12 +188,22 @@ export function decorations(daylight: { value: Vector3 }) {
       }`,
   });
   const cache = new Map<Design, BufferGeometry>();
-  const charms: { element: HTMLElement; pivot: Group; tilt: number; fresh: boolean }[] = [];
+  const cord = new CylinderGeometry(.014, .014, 1, 6);
+  const brass = new MeshBasicMaterial({ color: 0xe7bd69 });
+  const up = new Vector3(0, 1, 0);
+  const charms: {
+    element: HTMLElement; pivot: Group; hinge: Group; thread: Mesh;
+    tilt: number; fresh: boolean; tip: Tip; diameter: number;
+  }[] = [];
+  let px = 1, py = 1;
   let start = 0;
 
   function clear() {
     for (const { element } of charms) {
       delete element.dataset.charm;
+      element.style.removeProperty("left");
+      element.style.removeProperty("top");
+      element.style.removeProperty("translate");
       if (element.dataset.act === "detail:a21") element.removeAttribute("aria-description");
     }
     charms.length = 0;
@@ -187,41 +219,69 @@ export function decorations(daylight: { value: Vector3 }) {
       if (!cache.has(design)) cache.set(design, model(design));
       const charm = new Mesh(cache.get(design), material);
       const pivot = new Group();
-      charm.position.y = -.46;
-      charm.rotation.x = design === "gold" || design === "blue" ? -.16 : .07;
+      const hinge = new Group();
+      const thread = new Mesh(cord, brass);
+      charm.position.y = -.403;
       const shadow = new Mesh(shadowPlane, shadowPaint);
       shadow.position.set(.035, -.56, -.44);
       shadow.renderOrder = 2;
-      pivot.add(charm, shadow);
-      group.add(pivot);
+      hinge.add(charm, shadow);
+      pivot.add(hinge);
+      group.add(pivot, thread);
       element.dataset.charm = design;
       if (design === "snow") element.setAttribute("aria-description", "아이보리 눈송이 · 시안용 장식");
       const tilt = -parseFloat(element.style.getPropertyValue("--tilt")) * Math.PI / 180;
-      charms.push({ element, pivot, tilt, fresh: element.classList.contains("fresh") });
+      charms.push({ element, pivot, hinge, thread, tilt, tip: tips[0], diameter: 0,
+        fresh: element.classList.contains("fresh") });
     }
   }
 
-  // A fixed camera lets each visible 3D ornament reuse the original hit target.
+  // Project the new anchor into the original accessible button on every resize.
   function resize(host: HTMLElement) {
     const width = host.clientWidth, height = host.clientHeight;
     const art = host.querySelector<HTMLElement>(".art")!;
-    for (const { element, pivot } of charms) {
+    px = width / 11.1;
+    py = height / 10;
+    for (const charm of charms) {
+      const { element, pivot, thread } = charm;
       const x = parseFloat(element.style.getPropertyValue("--x")) / 100;
       const y = parseFloat(element.style.getPropertyValue("--y")) / 100;
-      const size = element.offsetWidth;
-      pivot.position.set((x - .5) * 11.1, 10 - (art.offsetTop + y * art.offsetHeight - size * .46) * 10 / height, 5);
-      pivot.scale.set(size * 11.1 / width, size * 10 / height, size * 10 / height);
+      const size = element.offsetWidth * .91;
+      const hookY = 10 - (art.offsetTop + y * art.offsetHeight - size * .65) / py;
+      const { tip, depth } = findSupport(tips, (x - .5) * 11.1, hookY, size / py);
+      charm.tip = tip;
+      charm.diameter = size;
+      const start = tip.point.clone().add(new Vector3(0, .025, -.082));
+      pivot.position.set(tip.point.x, tip.point.y - size * .235 / py, depth);
+      pivot.scale.set(size / px, size / py, size / py);
+      const delta = pivot.position.clone().sub(start);
+      thread.scale.y = delta.length();
+      thread.quaternion.setFromUnitVectors(up, delta.normalize());
+      thread.position.lerpVectors(start, pivot.position, .5);
+      element.style.left = (width / 2 + pivot.position.x * px) + "px";
+      element.style.top = (height - pivot.position.y * py + size * .45 - art.offsetTop) + "px";
     }
   }
 
   function animate(seconds: number, still: boolean) {
     const t = still ? 1 : Math.min(1, (seconds - start) / 1.08);
-    for (const { pivot, tilt, fresh, element } of charms) {
+    for (const { pivot, hinge, thread, tip, diameter, tilt, fresh, element } of charms) {
+      // Match fir.ts sway at the branch tip. The whole cord shares that offset.
+      const { point, amplitude, phase } = tip;
+      const dx = amplitude * (Math.sin(seconds * 1.02 + point.y * .24) * .64
+        + Math.sin(seconds * 1.56 + phase) * .31 + Math.sin(seconds * 2.45 + phase * 2) * .12);
+      const dy = amplitude * .36 * Math.sin(seconds * 1.25 + phase + (point.x + dx) * .4);
+      pivot.position.x = point.x + dx;
+      pivot.position.y = point.y + dy - diameter * .235 / py;
+      thread.position.x = pivot.position.x;
+      thread.position.y = (point.y + dy + .025 + pivot.position.y) / 2;
       const swing = fresh && t < 1 ? Math.cos(t * 12) * (1 - t) ** 3 : 0;
-      pivot.rotation.z = tilt + .48 * swing;
+      hinge.rotation.z = .56 * tilt + .48 * swing + .14 * dx;
       const factor = fresh && t < 1 ? 1 - .72 * (1 - t) ** 10 : 1;
-      for (const child of pivot.children) child.scale.setScalar(factor);
-      pivot.visible = !element.classList.contains("removing");
+      hinge.scale.setScalar(factor);
+      const offset = dx * px + diameter * .45 * Math.sin(hinge.rotation.z);
+      element.style.translate = `calc(-50% + ${offset.toFixed(1)}px) calc(-50% - ${(dy * py).toFixed(1)}px)`;
+      thread.visible = pivot.visible = !element.classList.contains("removing");
     }
   }
   function dispose() {
@@ -230,6 +290,8 @@ export function decorations(daylight: { value: Vector3 }) {
     material.dispose();
     shadowPlane.dispose();
     shadowPaint.dispose();
+    cord.dispose();
+    brass.dispose();
   }
   return { group, attach, resize, animate, clear, dispose };
 }
