@@ -1,9 +1,11 @@
 "use client";
 
-// 세션: 지금은 브라우저 저장소에 닉네임과 사용자 ID를 둔다 (샘플).
-// Supabase 익명 로그인을 붙일 때 이 파일만 바꾸면 되도록 화면은 아래 함수만 쓴다.
+// 세션: 브라우저 저장소에 닉네임과 사용자 ID를 둔다.
+// 샘플 모드는 임의 ID, 실제 API 모드는 Supabase 익명 세션(토큰 포함, auth.ts)이다.
+// 화면은 아래 함수만 쓴다.
 
 import { useSyncExternalStore } from "react";
+import { USE_SAMPLE } from "./config";
 import type { Session } from "./types";
 import { LIMITS } from "./types";
 
@@ -15,7 +17,10 @@ function read(): Session | null {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as Session;
-    return s?.userId && s?.nickname ? s : null;
+    if (!s?.userId || !s?.nickname) return null;
+    // 실제 API 모드인데 토큰이 없는 세션(샘플 모드에서 남은 것)은 없는 것으로 본다 → 닉네임부터 다시
+    if (!USE_SAMPLE && !s.auth) return null;
+    return s;
   } catch {
     return null;
   }
@@ -49,10 +54,21 @@ export function validNickname(value: string): boolean {
   return n >= LIMITS.nickname.min && n <= LIMITS.nickname.max;
 }
 
+/** 세션 저장 (auth.ts에서 토큰 갱신 때도 쓴다) */
+export function saveSession(session: Session) {
+  localStorage.setItem(KEY, JSON.stringify(session));
+  emit();
+}
+
 /** 닉네임으로 시작하기. 이미 세션이 있으면 그 사용자를 그대로 쓴다. */
 export async function startSession(nickname: string): Promise<Session> {
   const name = nickname.trim();
   if (!validNickname(name)) throw new Error("닉네임은 2~10자로 입력해 주세요.");
+  if (!USE_SAMPLE) {
+    // 순환 참조를 피하려고 필요할 때 불러온다
+    const { startApiSession } = await import("./auth");
+    return startApiSession(name);
+  }
   const existing = read();
   const session: Session = { userId: existing?.userId ?? crypto.randomUUID(), nickname: name };
   localStorage.setItem(KEY, JSON.stringify(session));

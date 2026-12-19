@@ -1,5 +1,5 @@
-// 온보딩(A)과 트리(B)가 함께 쓰는 데이터 형식.
-// 기획서 데이터 모델 기준이며, 백엔드 DTO가 확정되면 필드명을 그쪽에 맞춘다.
+// 온보딩(A)과 트리(B)가 함께 쓰는 화면용 데이터 형식.
+// 백엔드 응답(DTO)과 다른 부분은 src/shared/apiTypes.ts의 변환 함수가 맞춘다.
 
 /** 트리 날짜. 기획상 12/24 또는 12/25 중 하루. */
 export type TreeDay = "24" | "25";
@@ -13,6 +13,8 @@ export type OrnamentId = number;
 export type Session = {
   userId: string;
   nickname: string;
+  /** 실제 API 모드의 Supabase 익명 세션 토큰 (샘플 모드에는 없음) */
+  auth?: { accessToken: string; refreshToken: string; expiresAt: number };
 };
 
 export type Tree = {
@@ -61,16 +63,11 @@ export type MyTreeSummary = {
   closed: boolean;
 };
 
-/** 초대 링크 미리보기 결과 */
+/** 초대 링크 미리보기 결과. 트리 ID는 이미 멤버일 때만 알 수 있다 (비멤버에게는 이름·날짜·인원만). */
 export type InvitePreview =
   | { status: "invalid" }
-  | {
-      status: "open" | "full" | "closed" | "member";
-      treeId: string;
-      name: string;
-      day: TreeDay;
-      memberCount: number;
-    };
+  | { status: "member"; treeId: string; name: string; day: TreeDay; memberCount: number }
+  | { status: "open" | "full" | "closed"; treeId?: string; name: string; day: TreeDay; memberCount: number };
 
 export const MAX_MEMBERS = 8;
 export const MAX_ITEMS = 10;

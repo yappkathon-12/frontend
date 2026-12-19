@@ -1,12 +1,13 @@
 "use client";
 
-// 온보딩 데이터 동작. 지금은 샘플 저장소(USE_SAMPLE)로 동작한다.
-// 백엔드 액션·DTO가 확인되면 각 함수 안을 apiFetch 호출로 바꾼다. 화면 코드는 그대로 둔다.
+// 온보딩 데이터 동작. USE_SAMPLE이면 샘플 저장소, 아니면 실제 API(remote.ts).
+// 화면 코드는 이 파일의 함수만 부른다.
 
-import { ApiError, sampleDelay } from "@/shared/api";
+import { ApiError, USE_SAMPLE, sampleDelay } from "@/shared/api";
 import { availableOrnament, toServerOrnament } from "@/features/tree/ornaments";
 import { getSession } from "@/shared/session";
 import { isClosed, newId, newInviteCode, readDb, writeDb, endsAtFor, now } from "@/shared/sampleStore";
+import * as remote from "./remote";
 import {
   LIMITS,
   MAX_ITEMS,
@@ -56,6 +57,7 @@ function requireOpen(tree: Tree) {
 // ── R1 랜딩: 내 트리 목록 ──────────────────────────────
 
 export async function listMyTrees(): Promise<MyTreeSummary[]> {
+  if (!USE_SAMPLE) return remote.listMyTrees();
   await sampleDelay();
   const s = getSession();
   if (!s) return [];
@@ -75,6 +77,7 @@ export async function listMyTrees(): Promise<MyTreeSummary[]> {
 // ── R3 트리 만들기 ──────────────────────────────────
 
 export async function createTree(name: string, day: TreeDay): Promise<{ tree: Tree; me: Member }> {
+  if (!USE_SAMPLE) return remote.createTree(name, day);
   await sampleDelay();
   const s = requireSession();
   const trimmed = name.trim();
@@ -103,6 +106,7 @@ export async function createTree(name: string, day: TreeDay): Promise<{ tree: Tr
 // ── R4 초대 ─────────────────────────────────────────
 
 export async function getInvitePreview(code: string): Promise<InvitePreview> {
+  if (!USE_SAMPLE) return remote.getInvitePreview(code);
   await sampleDelay();
   const db = readDb();
   const tree = db.trees.find((t) => t.inviteCode === code.trim().toUpperCase());
@@ -119,6 +123,7 @@ export async function getInvitePreview(code: string): Promise<InvitePreview> {
 
 /** 참여하기. 이미 멤버면 기존 멤버를 그대로 돌려준다 (반복 탭에도 1명만). */
 export async function joinTree(code: string): Promise<{ tree: Tree; me: Member; alreadyMember: boolean }> {
+  if (!USE_SAMPLE) return remote.joinTree(code);
   await sampleDelay();
   const s = requireSession();
   const db = readDb();
@@ -145,12 +150,14 @@ export async function joinTree(code: string): Promise<{ tree: Tree; me: Member; 
 // ── R5 오너먼트 ──────────────────────────────────────
 
 export async function getMyOrnament(treeId: string): Promise<{ tree: Tree; me: Member; taken: OrnamentId[]; closed: boolean }> {
+  if (!USE_SAMPLE) return remote.getMyOrnament(treeId);
   await sampleDelay();
   const { tree, members, me } = requireMember(treeId);
   return { tree, me, taken: members.filter((m) => m !== me).map((m) => m.ornament), closed: isClosed(tree) };
 }
 
 export async function changeOrnament(treeId: string, ornament: OrnamentId): Promise<Member> {
+  if (!USE_SAMPLE) return remote.changeOrnament(treeId, ornament);
   await sampleDelay();
   const { db, tree, members, me } = requireMember(treeId);
   requireOpen(tree);
@@ -178,6 +185,7 @@ function myTimetable(treeId: string) {
 }
 
 export async function getMyPlan(treeId: string): Promise<{ tree: Tree; me: Member; memberCount: number; timetable: Timetable; closed: boolean }> {
+  if (!USE_SAMPLE) return remote.getMyPlan(treeId);
   await sampleDelay();
   const { tree, me, members, tt } = myTimetable(treeId);
   return { tree, me, memberCount: members.length, timetable: tt, closed: isClosed(tree) };
@@ -201,6 +209,7 @@ function validateItem(input: ItemInput, items: ScheduleItem[], editId?: string):
 const byTime = (a: ScheduleItem, b: ScheduleItem) => a.time.localeCompare(b.time);
 
 export async function addItem(treeId: string, input: ItemInput): Promise<Timetable> {
+  if (!USE_SAMPLE) return remote.addItem(treeId, input);
   await sampleDelay();
   const { db, tree, tt } = myTimetable(treeId);
   requireOpen(tree);
@@ -214,6 +223,7 @@ export async function addItem(treeId: string, input: ItemInput): Promise<Timetab
 }
 
 export async function updateItem(treeId: string, itemId: string, input: ItemInput): Promise<Timetable> {
+  if (!USE_SAMPLE) return remote.updateItem(treeId, itemId, input);
   await sampleDelay();
   const { db, tree, tt } = myTimetable(treeId);
   requireOpen(tree);
@@ -226,6 +236,7 @@ export async function updateItem(treeId: string, itemId: string, input: ItemInpu
 }
 
 export async function deleteItem(treeId: string, itemId: string): Promise<Timetable> {
+  if (!USE_SAMPLE) return remote.deleteItem(treeId, itemId);
   await sampleDelay();
   const { db, tree, tt } = myTimetable(treeId);
   requireOpen(tree);
@@ -239,6 +250,7 @@ export async function deleteItem(treeId: string, itemId: string): Promise<Timeta
 }
 
 export async function confirmTimetable(treeId: string): Promise<Timetable> {
+  if (!USE_SAMPLE) return remote.confirmTimetable(treeId);
   await sampleDelay();
   const { db, tree, tt } = myTimetable(treeId);
   requireOpen(tree);
