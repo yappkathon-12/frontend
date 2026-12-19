@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import "./story.css";
 
 export const metadata: Metadata = {
-  title: "Merry Us · 크리스마스 트리 시안",
+  title: "Merry Us · 크리스마스 트리",
 };
 
 export const viewport: Viewport = {

@@ -268,7 +268,7 @@ export function decorations(daylight: { value: Vector3 }, tips: Tip[]) {
       pivot.add(hinge);
       group.add(pivot, thread);
       element.dataset.charm = String(design);
-      if (design === "snow") element.setAttribute("aria-description", "아이보리 눈송이 · 시안용 장식");
+      if (design === "snow") element.setAttribute("aria-description", "아이보리 눈송이");
       const tilt = -parseFloat(element.style.getPropertyValue("--tilt")) * Math.PI / 180;
       charms.push({ element, pivot, hinge, thread, tilt, tip: tips[0], diameter: 0,
         fresh: element.classList.contains("fresh") });
