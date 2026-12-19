@@ -35,7 +35,7 @@ export type RecordDetail = RecordSummary & {
   updatedAt: string;
 };
 
-function resourceId(id: string) {
+export function resourceId(id: string) {
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) {
     throw new Error("서버에서 발급한 ID가 필요해요.");
   }
@@ -48,7 +48,7 @@ function validTime(time: string) {
 
 function checkRecord(record: RecordSummary) {
   if (!record.id || !record.itemId || !record.userId || !validTime(record.startTime)
-    || !Number.isSafeInteger(record.ornamentSlot) || record.ornamentSlot < 1) {
+    || !Number.isSafeInteger(record.ornamentSlot) || record.ornamentSlot < 1 || record.ornamentSlot > 80) {
     throw new Error("기록 정보를 확인할 수 없어요.");
   }
 }

@@ -40,7 +40,8 @@ type Props = {
 export default function RoomTree({ records, fresh, lit, ignite, showStar, open }: Props) {
   const host = useRef<HTMLElement>(null);
   const stage = useRef<ReturnType<typeof import("@/app/tree-3d/scene").createTree>>(undefined);
-  const layout = JSON.stringify(records.map(({ person, item }) => [person.userId, person.ornament, item.id]));
+  const extent = Math.max(records.length, ...records.map(({ item }) => item.ornamentSlot ?? 0));
+  const layout = JSON.stringify(records.map(({ person, item }) => [person.userId, person.ornament, item.id, item.ornamentSlot]));
   useEffect(() => () => {
     stage.current?.dispose();
     stage.current = undefined;
@@ -79,7 +80,7 @@ export default function RoomTree({ records, fresh, lit, ignite, showStar, open }
         </button>
         {records.map(({ person, item }, i) => (
           <button key={person.userId + ":" + item.id} className={"hang" + (fresh === item.id ? " fresh" : "")}
-            style={placement(i, records.length)} aria-label={person.nickname + " · " + item.title}
+            style={placement(item.ornamentSlot ? item.ornamentSlot - 1 : i, extent)} aria-label={person.nickname + " · " + item.title}
             onClick={() => open({ person, item })}>
             <Orn id={person.ornament} />
           </button>
