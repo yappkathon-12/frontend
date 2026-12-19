@@ -1,0 +1,83 @@
+/* 온보딩 전용 보조 스타일. 기본 모양은 src/app/story.css(기준본)를 따른다. */
+
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  font-size: 15px;
+  font-weight: 620;
+  text-decoration: none;
+}
+
+.sample {
+  margin: 28px 0 24px;
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.45;
+}
+
+.sample span {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #f2eddb;
+  color: #81523c;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.loading {
+  padding: 48px 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+.error {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #fbeceb;
+  color: #8e2a22;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  font-size: 15px;
+}
+
+.fieldError {
+  margin: 8px 0 0;
+  min-height: 1.4em;
+  color: var(--red);
+  font-size: 14px;
+}
+
+/* 기준본은 버튼에만 스타일이 있어서, 링크를 버튼처럼 보이게 맞춘다 */
+.linkButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  text-decoration: none;
+  line-height: 1.32;
+  color: inherit;
+}
+
+:global(.btn).linkButton {
+  color: white;
+}
+
+:global(.roomrow).linkButton {
+  justify-content: flex-start;
+  gap: 15px;
+}
+
+.dateChosen {
+  border-color: var(--green) !important;
+  background: #eff3e8 !important;
+  color: var(--green);
+}
