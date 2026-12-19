@@ -4,7 +4,6 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { USE_SAMPLE } from "@/shared/api";
 import type { TreeDay } from "@/shared/types";
 import styles from "./onboarding.module.css";
 
@@ -97,11 +96,6 @@ export function Screen({ view, head, children, art }: { view: string; head: Reac
       {art && <Scenery />}
       <article className="inside">
         {children}
-        {USE_SAMPLE && (
-          <p className={styles.sample}>
-            <span>샘플</span> 실제 서버에 저장되지 않고 이 브라우저에만 남아요.
-          </p>
-        )}
       </article>
     </main>
   );

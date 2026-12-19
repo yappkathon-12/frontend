@@ -299,7 +299,6 @@ export function RoomView({ treeId, userId, api }: { treeId: string; userId?: str
             <button className="btn secondary gap" onClick={() => showTable(me)}>내 타임테이블 보기</button>
           </>}
         </div>}
-        {!api && <p className={styles.sample}>샘플 · 이 브라우저에만 저장돼요.</p>}
       </article>
       <InviteShare tree={tree} memberCount={people.length} open={panel === "invite" && !closed} onClose={close} />
       <dialog ref={sheet} className={"compose " + styles.sheet} aria-labelledby="room-sheet-title"
@@ -323,7 +322,7 @@ export function RoomView({ treeId, userId, api }: { treeId: string; userId?: str
             ) : panel === "detail" ? <>
               <div className="byline row"><Orn id={owner.ornament} /><b>{owner.nickname}</b></div>
               {detail?.photoUrl && <img src={detail.photoUrl} alt="기록 사진" className={styles.photo} />}
-              {(!api || detail?.body) && <p className={styles.note}>{api ? detail?.body : current.treeNote || "글이 없는 샘플 기록이에요."}</p>}
+              {(!api || detail?.body) && <p className={styles.note}>{api ? detail?.body : current.treeNote || "기록에 남긴 글이 없어요."}</p>}
               {editable && <div className="between">
                 <button className="textbtn" onClick={() => setPanel("write")}><Icon name="edit" />기록 수정</button>
                 <button ref={removeButton} className="textbtn" onClick={() => {

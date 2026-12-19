@@ -40,11 +40,11 @@ function persist(){if(D.sample||!D.code)return;library.rooms[D.code]=D;library.n
  try{localStorage.setItem(storageKey,JSON.stringify(library))}catch{toast('브라우저 저장 공간이 부족해 이 탭에서만 볼 수 있어요.')}}
 function footer(){
  const idx=scenes.findIndex(s=>s[0]===scene),extra=scene==='star'||lit()&&!D.closed?'midnight':scene==='live'&&!liveArrived?'simulate':''
- return `<footer class="foot">${b('board',i('list')+'스토리보드 · 화면 선택')}<span class="row">${extra?b(extra,extra==='midnight'?'자정으로 이동':'친구 기록 도착','scenario'):`<small>${D.sample?'예시 데이터':'로컬 시안'}</small>`}${b('prev',i('back'),'mini','aria-label="이전 장면" '+(idx<1?'disabled':''))}${b('next',i('right'),'mini','aria-label="다음 장면" '+(idx===scenes.length-1?'disabled':''))}</span></footer>`
+ return `<footer class="foot">${b('board',i('list')+'화면 선택')}<span class="row">${extra?b(extra,extra==='midnight'?'자정으로 이동':'친구 기록 도착','scenario'):''}${b('prev',i('back'),'mini','aria-label="이전 장면" '+(idx<1?'disabled':''))}${b('next',i('right'),'mini','aria-label="다음 장면" '+(idx===scenes.length-1?'disabled':''))}</span></footer>`
 }
 function board(){
  const curr=sceneInfo()
- modal('board','스토리보드',`<p class="muted">시안용 예시예요. 각 장면을 누르면 해당 상태부터 체험할 수 있어요.</p><div class="route"><b>${curr[1]}</b><code>${curr[3]}</code><p>${curr[2]}</p></div>${scenes.map(([key,title,tip],j)=>`${{0:'<h3>시작부터 회고까지</h3>',15:'<h3>예외와 다시 방문</h3>',27:'<h3>정책 비교와 실시간 예시</h3>'}[j]||''}${b('scene:'+key,`<span class="seq">${String(j+1).padStart(2,'0')}</span><span class="fill"><b>${title}</b><small>${tip}</small></span>`+i(key===curr[0]?'check':'right'),'jump '+(key===curr[0]?'current':''))}`).join('')}<p class="muted">모든 시각은 한국 시간 기준이에요. 실제 친구 초대, 서버 저장, 실시간 통신은 연결하지 않았어요.</p>`)
+ modal('board','화면 선택',`<div class="route"><b>${curr[1]}</b><code>${curr[3]}</code><p>${curr[2]}</p></div>${scenes.map(([key,title,tip],j)=>`${{0:'<h3>시작부터 회고까지</h3>',15:'<h3>예외와 다시 방문</h3>',27:'<h3>정책 비교와 실시간 예시</h3>'}[j]||''}${b('scene:'+key,`<span class="seq">${String(j+1).padStart(2,'0')}</span><span class="fill"><b>${title}</b><small>${tip}</small></span>`+i(key===curr[0]?'check':'right'),'jump '+(key===curr[0]?'current':''))}`).join('')}<p class="muted">모든 시각은 한국 시간 기준이에요.</p>`)
 }
 function go(view,step=view){scene=step;paint(view)}
 function boot(){
@@ -173,7 +173,7 @@ function submit(f){
 }
 function sharing(created=false){
  try{localStorage.setItem('merry-invite-'+D.code,JSON.stringify({name:D.name,date:D.date,count:D.members.length,closed:D.closed}))}catch{}
- modal('invitePanel',D.closed?'트리 공유하기':created?'트리를 만들었어요':'친구 초대',`<div class="sharePreview"><div class="thumb"></div><div class="col"><b>${esc(D.name)}</b><small>${D.closed?'오너먼트 '+records().length+'개':date()+' · '+D.members.length+'명 참여 중'}</small></div></div><label class="field" for="codebox">${D.closed?'멤버 전용 링크':'초대 링크'}</label><input readonly id="codebox" value="${esc(previewLink())}"><p class="hint" id="shareHint" role="status">로컬 시안용 링크예요. 이 브라우저에서만 열려요.</p><div class="shareActions">${b('copy',i('link')+'링크 복사','btn secondary')}${b('native',i('share')+'공유하기','btn secondary')}</div>${created?b('close','내 오너먼트 확인','btn gap'):''}`)
+ modal('invitePanel',D.closed?'트리 공유하기':created?'트리를 만들었어요':'친구 초대',`<div class="sharePreview"><div class="thumb"></div><div class="col"><b>${esc(D.name)}</b><small>${D.closed?'오너먼트 '+records().length+'개':date()+' · '+D.members.length+'명 참여 중'}</small></div></div><label class="field" for="codebox">${D.closed?'멤버 전용 링크':'초대 링크'}</label><input readonly id="codebox" value="${esc(previewLink())}"><p class="hint" id="shareHint" role="status">이 브라우저에서만 열리는 링크예요.</p><div class="shareActions">${b('copy',i('link')+'링크 복사','btn secondary')}${b('native',i('share')+'공유하기','btn secondary')}</div>${created?b('close','내 오너먼트 확인','btn gap'):''}`)
 }
 async function copyLink(){
  const input=$('#codebox')
@@ -219,7 +219,7 @@ function action(a,id,el){
  case 'editItem':case 'add':if(!D.closed)openItem(id);break
  case 'removeItem':if(!D.closed&&(!me().confirmed||items().length>1))modal('ask','일정을 지울까요?',`<p>${esc(getItem(editId).title)}${getItem(editId).rec?'의 기록과 장식도 사라져요.':' 일정을 삭제해요.'}</p><div class="row">${b('editItem:'+editId,'취소','btn secondary')}${b('removeItemNow','삭제하기','btn')}</div>`);break
  case 'removeItemNow':if(!D.closed&&(!me().confirmed||items().length>1)){me().items=items().filter(t=>t.id!==editId);capture();go('plan',items().length?'confirm':'plan')}break
- case 'policyAdd':modal('policy','기획 미정 · 확정 후 추가',`<p>기능 명세는 확정 뒤에도 추가할 수 있다고 적었지만 미결정 목록에 같은 항목이 남아 있어요. 비교할 시안을 고르세요.</p>${b('addOption:yes','추가 허용 · 완주 다시 계산','btn gap')}${b('addOption:no','추가 제한 · 수정과 삭제만','btn secondary gap')}`);break
+ case 'policyAdd':modal('policy','기획 미정 · 확정 후 추가',`<p>확정한 시간표에 일정을 추가할 수 있도록 할까요?</p>${b('addOption:yes','추가 허용 · 완주 다시 계산','btn gap')}${b('addOption:no','추가 제한 · 수정과 삭제만','btn secondary gap')}`);break
  case 'addOption':policyAdd=id==='yes';paint('plan');if(policyAdd)openItem();else toast('추가 제한안을 보고 있어요.');break
  case 'starPolicy':modal('policy','기획 미정 · 미확정 멤버',`<p>계산식에는 전원이 확정해야 한다고 되어 있어요. 미확정 멤버를 뺄지는 아직 논의 중이에요.</p>${b('starOption:no','미확정 멤버 포함 · 별 꺼짐','btn gap')}${b('starOption:yes','미확정 멤버 제외 · 별 켜짐','btn secondary gap')}`);break
  case 'starOption':policyStar=id==='yes';ignite=lit();paint('home');break
@@ -247,7 +247,7 @@ fitKeyboard()
 function compare(){
  document.body.className='review'
  const here=location.href.split(/[?#]/)[0]
- app.className='';app.innerHTML=`<div class="reviewHead">${logo}<span>우리끼리 크리스마스 · 같은 예시 방, 오너먼트 9개</span><a href="${esc(here)}#home">스토리보드 열기 ↗</a></div><div class="framesWrap"><div class="frames"><figure><figcaption>PC  ·  1440 × 900</figcaption><iframe title="PC 1440px" src="${esc(here)}#home" width="1440" height="900"></iframe></figure><figure><figcaption>모바일  ·  360 × 800</figcaption><iframe title="모바일 360px" src="${esc(here)}#home" width="360" height="800"></iframe></figure></div></div>`
+ app.className='';app.innerHTML=`<div class="reviewHead">${logo}<span>우리끼리 크리스마스 · 같은 예시 방, 오너먼트 9개</span><a href="${esc(here)}#home">트리 열기 ↗</a></div><div class="framesWrap"><div class="frames"><figure><figcaption>PC  ·  1440 × 900</figcaption><iframe title="PC 1440px" src="${esc(here)}#home" width="1440" height="900"></iframe></figure><figure><figcaption>모바일  ·  360 × 800</figcaption><iframe title="모바일 360px" src="${esc(here)}#home" width="360" height="800"></iframe></figure></div></div>`
  const resize=()=>{const ratio=document.documentElement.clientWidth/1900,small=innerWidth<800;$('.frames').style.transform='scale('+ratio+')';$('.framesWrap').toggleAttribute('data-small',small);$('.framesWrap').style.height=(small?3570:975)*ratio+'px'}
  resize();addEventListener('resize',resize)
 }
