@@ -32,6 +32,11 @@
   animation-duration: 1.05s;
 }
 
+.live :global(.art .topstar) {
+  top: var(--crown-center);
+  max-width: var(--crown-limit);
+}
+
 .live :global(.topstar:not(.lit)) svg {
   filter: drop-shadow(0 2px 3px #162b45a1) saturate(.58);
 }
@@ -42,6 +47,17 @@
 
 .live :global(.topstar.lit.ignite) svg {
   animation: lightStar .94s ease-out .24s both;
+}
+
+/* The outer SVG already expands to 115%. Keep the rays inside the sky. */
+.live :global(.topstar.lit.ignite .rays) {
+  transform-origin: center;
+  animation-name: crownRays;
+}
+
+@keyframes crownRays {
+  0%, 100% { scale: .1; opacity: 0; }
+  38%, 74% { scale: .92; opacity: 1; }
 }
 
 @keyframes lightStar {
