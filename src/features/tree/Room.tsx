@@ -28,6 +28,7 @@ export default function Room({ treeId }: { treeId: string }) {
   const sheet = useRef<HTMLDialogElement>(null);
   const removeButton = useRef<HTMLButtonElement>(null);
   const detailOffset = useRef<number | null>(null);
+  const focusAfterSave = useRef<"star" | "record" | "schedule" | null>(null);
   const activeSheet = panel === "invite" ? null : panel;
   const [target, setTarget] = useState<{ owner: string; id: string }>();
   const [draft, setDraft] = useState("");
@@ -42,13 +43,26 @@ export default function Room({ treeId }: { treeId: string }) {
     if (!dialog) return;
     if (!activeSheet) {
       if (dialog.open) dialog.close();
+      delete dialog.dataset.closing;
       detailOffset.current = null;
+      const destination = focusAfterSave.current;
+      if (destination) {
+        const room = dialog.closest("main");
+        const selector = destination === "star" ? ".topstar" :
+          destination === "record" ? ".hang.fresh" : ".next button";
+        const next = room?.querySelector<HTMLButtonElement>(selector)
+          ?? room?.querySelector<HTMLButtonElement>("[data-return-item]");
+        next?.focus({ preventScroll: true });
+        focusAfterSave.current = null;
+      }
       return;
     }
+    const editing = dialog.open && activeSheet === "write";
     if (!dialog.open) dialog.showModal();
     const returning = activeSheet === "detail" && detailOffset.current !== null;
     dialog.scrollTop = returning ? detailOffset.current! : 0;
-    const focus = returning ? removeButton.current : dialog.querySelector("button");
+    const focus = returning ? removeButton.current :
+      editing ? dialog.querySelector("textarea") : dialog.querySelector("button");
     focus?.focus({ preventScroll: true });
     if (activeSheet !== "remove") detailOffset.current = null;
   }, [activeSheet]);
@@ -102,7 +116,23 @@ export default function Room({ treeId }: { treeId: string }) {
   const current = owner?.items.find(item => item.id === target?.id);
   const editable = !closed && owner === me && me.confirmed;
   const editPlan = () => router.push("/trees/" + encodeURIComponent(treeId) + "/plan");
-  const close = () => { setPanel(null); setWarning(""); };
+  const close = () => dismiss();
+  function dismiss(afterExit?: () => void) {
+    const dialog = sheet.current;
+    const finish = () => { setPanel(null); setWarning(""); afterExit?.(); };
+    if (!dialog?.open || !dialog.getAnimations || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      finish();
+      return;
+    }
+    if (dialog.dataset.closing) return;
+    // Keep the content mounted until the exit ends, including when animations
+    // are cancelled by a motion preference change. No timeout on close.
+    dialog.dataset.closing = "true";
+    const exits = dialog.getAnimations().map(animation => animation.finished);
+    void Promise.allSettled(exits).then(() => {
+      if (sheet.current === dialog && dialog.dataset.closing) finish();
+    });
+  }
   function showTable(p: Person) {
     close();
     setMemberId(p.userId);
@@ -117,16 +147,19 @@ export default function Room({ treeId }: { treeId: string }) {
     setPanel(item.status === "done" ? "detail" : "write");
   }
   function save(status: ScheduleStatus) {
-    if (!editable || !current) return;
+    if (!editable || !current || sheet.current?.dataset.closing) return;
     try {
       const updated = updateRecord(treeId, me.userId, current.id, status, draft);
-      setData(updated);
       const added = status === "done" && current.status !== "done";
       const won = !lit && updated.people.every(finished);
-      setFresh(added ? current.id : undefined);
-      setIgnite(won);
-      if (added || won) setTable(false);
-      close();
+      // A successful save should not turn the exiting compose form into an edit form.
+      dismiss(() => {
+        focusAfterSave.current = won ? "star" : added ? "record" : status === "done" ? null : "schedule";
+        setData(updated);
+        setFresh(added ? current.id : undefined);
+        setIgnite(won);
+        if (added || won) setTable(false);
+      });
     } catch (e) {
       setWarning(errorMessage(e));
     }
@@ -177,7 +210,9 @@ export default function Room({ treeId }: { treeId: string }) {
               </div>
               {item.status === "done"
                 ? <button className="textbtn" onClick={() => open({ person: selected, item })}>기록 보기<Icon name="right" /></button>
-                : selected === me && me.confirmed && !closed && <button className="little" onClick={() => open({ person: me, item })}>기록 남기기</button>}
+                : selected === me && me.confirmed && !closed && <button className="little"
+                  data-return-item={target?.id === item.id ? "" : undefined}
+                  onClick={() => open({ person: me, item })}>기록 남기기</button>}
             </div>)}
             {selected === me && !me.items.length && <p className="empty">아직 등록한 일정이 없어요.</p>}
           </div>
