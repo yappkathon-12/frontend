@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "@/shared/session";
 import type { MyTreeSummary } from "@/shared/types";
+import treeStyles from "@/app/tree-3d/tree.module.css";
 import { listMyTrees } from "./actions";
 import { ErrorBox, Icon, Loading, Logo, Screen, errorMessage } from "./ui";
 import styles from "./onboarding.module.css";
@@ -14,6 +15,27 @@ export default function Landing() {
   const session = useSession();
   const [trees, setTrees] = useState<MyTreeSummary[] | null>(null);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    // Enhance only this screen's static scenery. The shared invite illustration
+    // stays unchanged, and no member, record or interactive ornament is mounted.
+    const host = document.querySelector<HTMLElement>("main#app.landing > .scenery");
+    if (!host) return;
+    let disposed = false;
+    let scene: ReturnType<typeof import("@/app/tree-3d/scene").createTree>;
+    import("@/app/tree-3d/scene").then(({ createTree }) => {
+      if (disposed) return;
+      scene = createTree(treeStyles.live);
+      scene?.attach(host);
+    }).catch(() => {
+      // The original image remains visible until the first successful render.
+      scene?.dispose();
+    });
+    return () => {
+      disposed = true;
+      scene?.dispose();
+    };
+  }, []);
 
   const load = useCallback(async () => {
     setError("");
@@ -32,7 +54,7 @@ export default function Landing() {
   const head = (
     <div className="nav welcome">
       <Logo />
-      {session && <span className="muted">{session.nickname} 님</span>}
+      {session && <span className="muted" style={{ marginInlineStart: "auto" }}>{session.nickname} 님</span>}
     </div>
   );
 
